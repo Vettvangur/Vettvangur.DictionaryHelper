@@ -26,15 +26,15 @@ public sealed class LookupTests : IDisposable
 
     static void Reset()
     {
-        DictionaryCache._cache.Clear();
-        DictionaryCache._languages.Clear();
+        DictionaryCache.Entries.Clear();
+        DictionaryCache.Languages.Clear();
     }
 
     [Fact]
     public void The_cache_ignores_case_so_lookups_go_straight_to_their_entry()
     {
         // If .NET handed back a wrapped comparer, every miss would quietly read the whole cache.
-        Assert.Same(StringComparer.OrdinalIgnoreCase, DictionaryCache._cache.Comparer);
+        Assert.Same(StringComparer.OrdinalIgnoreCase, DictionaryCache.Entries.Comparer);
     }
 
     [Theory]
@@ -49,15 +49,15 @@ public sealed class LookupTests : IDisposable
 
         DictionaryCache.Populate(data.Keys, data.Texts, data.Languages);
 
-        Assert.Equal(before.Count, DictionaryCache._cache.Count);
+        Assert.Equal(before.Count, DictionaryCache.Entries.Count);
 
         foreach (var (key, item) in before)
         {
-            Assert.True(DictionaryCache._cache.TryGetValue(key, out var now), key);
+            Assert.True(DictionaryCache.Entries.TryGetValue(key, out var now), key);
             Assert.Equal((item.Id, item.Key, item.Value, item.Culture, item.Parent), (now.Id, now.Key, now.Value, now.Culture, now.Parent));
         }
 
-        Assert.Equal(TestDictionary.Cultures.OrderBy(x => x), DictionaryCache._languages.Keys.OrderBy(x => x));
+        Assert.Equal(TestDictionary.Cultures.OrderBy(x => x), DictionaryCache.Languages.Keys.OrderBy(x => x));
     }
 
     [Theory]
@@ -92,7 +92,7 @@ public sealed class LookupTests : IDisposable
     [InlineData(1)]
     [InlineData(2)]
     [InlineData(3)]
-    public async Task Reading_a_text_gives_the_same_text_as_before(int seed)
+    public async Task Reading_root_texts_preserves_values_and_applies_empty_fallbacks(int seed)
     {
         var data = new TestDictionary(seed);
         DictionaryCache.Populate(data.Keys, data.Texts, data.Languages);
@@ -101,17 +101,12 @@ public sealed class LookupTests : IDisposable
         for (var i = 0; i < 3000; i++)
         {
             var known = data.Keys[random.Next(data.Keys.Count)];
-            var key = random.Next(4) switch
-            {
-                0 => known.key,
-                1 => $"Folder0.{known.key}",
-                2 => $"Some.Path.{known.key}",
-                _ => "Missing" + i,
-            };
+            var key = random.Next(4) == 0 ? "Missing" + i : known.key;
             key = TestDictionary.RandomCase(key, random);
             var culture = AskedCultures[random.Next(AskedCultures.Length)];
 
-            var expected = OldBehaviour.GetValue(key, culture, "fallback");
+            var oldValue = OldBehaviour.GetValue(key, culture, "fallback");
+            var expected = string.IsNullOrEmpty(oldValue) ? "fallback" : oldValue;
             var actual = await _service.GetValueByKeyAndCultureAsync(key, culture, "fallback");
 
             Assert.Equal(expected, actual);
@@ -150,33 +145,11 @@ public sealed class LookupTests : IDisposable
     {
         // "a-b" in culture "c" and "a" in culture "b-c" share the cache entry name "a-b-c"
         var item = new DictionaryItem { Id = Guid.NewGuid(), Key = "a-b", Culture = "c", Value = "x" };
-        DictionaryCache._cache["a-b-c"] = item;
+        DictionaryCache.Entries["a-b-c"] = item;
 
         Assert.Null(DictionaryCache.Find("a", "b-c", Guid.Empty));
         Assert.Null(OldBehaviour.Find("a", "b-c", Guid.Empty));
         Assert.Same(item, DictionaryCache.Find("A-B", "C", Guid.Empty));
-    }
-
-    [Fact]
-    public async Task A_cache_swapped_in_from_outside_still_finds_texts_in_any_case()
-    {
-        // Sites' tests replace the cache with a plain dictionary of their own
-        var original = DictionaryCache._cache;
-
-        try
-        {
-            DictionaryCache._cache = new ConcurrentDictionary<string, DictionaryItem>();
-            var item = new DictionaryItem { Id = Guid.NewGuid(), Key = "Cart", Culture = "is-IS", Value = "Karfa" };
-            DictionaryCache._cache["Cart-is-IS"] = item;
-
-            Assert.Same(item, DictionaryCache.Find("cART", "IS-is", Guid.Empty));
-            Assert.Equal("Karfa", await _service.GetValueByKeyAndCultureAsync("CART", "is-is"));
-            Assert.True(_service.KeyExist("cart"));
-        }
-        finally
-        {
-            DictionaryCache._cache = original;
-        }
     }
 
     [Fact]

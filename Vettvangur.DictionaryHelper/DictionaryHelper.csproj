@@ -48,6 +48,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="DictionaryHelper.Tests"/>
+    <InternalsVisibleTo Include="Compatibility"/>
   </ItemGroup>
 
   <ItemGroup>

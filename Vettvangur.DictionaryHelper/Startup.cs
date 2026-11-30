@@ -17,6 +17,7 @@ class DictionaryComposer : IComposer
         builder.Services
             .AddTransient<DictionaryCache>()
             .AddTransient<DictionaryService>()
+            .AddTransient<IDictionaryHelperService>(services => services.GetRequiredService<DictionaryService>())
             .AddTransient<DictionaryRepository>()
             ;
 

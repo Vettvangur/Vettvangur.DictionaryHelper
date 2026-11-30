@@ -14,8 +14,13 @@ public class DictionaryCache
 {
     // Keyed "{Key}-{Culture}". Case-insensitive, because every lookup compares key and culture
     // case-insensitively: that lets a lookup go straight to its entry instead of reading them all.
-    public static ConcurrentDictionary<string, DictionaryItem> _cache = new ConcurrentDictionary<string, DictionaryItem>(StringComparer.OrdinalIgnoreCase);
-    public static ConcurrentDictionary<string, ILanguage> _languages = new ConcurrentDictionary<string, ILanguage>();
+    private static readonly ConcurrentDictionary<string, DictionaryItem> _cache = new ConcurrentDictionary<string, DictionaryItem>(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, ILanguage> _languages = new(StringComparer.OrdinalIgnoreCase);
+
+    internal static ConcurrentDictionary<string, DictionaryItem> Entries => _cache;
+    internal static ConcurrentDictionary<string, ILanguage> Languages => _languages;
+    internal static IReadOnlyList<DictionaryItem> Snapshot() => Array.AsReadOnly(_cache.Values.ToArray());
+    internal static void Store(DictionaryItem item) => _cache[item.Key + "-" + item.Culture] = item;
 
     // Each item's database id (cmsDictionary.pk). Umbraco tells every server about a removal by
     // that id only, after the item is gone, so this is how a removal finds the item it is about.
@@ -331,33 +336,9 @@ public class DictionaryCache
     /// </summary>
     internal static DictionaryItem? Find(string key, string culture, Guid? parent = null)
     {
-        // Read the field once: code outside this class may swap in a dictionary of its own (tests do).
-        var cache = _cache;
-
-        // The entry's key is built from the item's own key and culture, so this is the only entry
-        // that can match. Checking its fields as well keeps a key that contains a dash from
-        // matching the wrong split ("a-b" + "c" against "a" + "b-c").
-        if (cache.TryGetValue(key + "-" + culture, out var item) && Matches(item, key, culture, parent))
-        {
-            return item;
-        }
-
-        if (ReferenceEquals(cache.Comparer, StringComparer.OrdinalIgnoreCase))
-        {
-            return null;
-        }
-
-        // A swapped-in dictionary that compares keys case-sensitively can hold entries the direct
-        // lookup misses, so read through it as every lookup did before.
-        foreach (var entry in cache)
-        {
-            if (Matches(entry.Value, key, culture, parent))
-            {
-                return entry.Value;
-            }
-        }
-
-        return null;
+        return _cache.TryGetValue(key + "-" + culture, out var item) && Matches(item, key, culture, parent)
+            ? item
+            : null;
     }
 
     private static bool Matches(DictionaryItem item, string key, string culture, Guid? parent) =>

@@ -61,8 +61,8 @@ public sealed class CacheUpdateTests : IDisposable
 
     static void Reset()
     {
-        DictionaryCache._cache.Clear();
-        DictionaryCache._languages.Clear();
+        DictionaryCache.Entries.Clear();
+        DictionaryCache.Languages.Clear();
     }
 
     [Fact]

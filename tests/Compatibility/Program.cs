@@ -23,9 +23,9 @@ var items = DispatchProxy.Create<IDictionaryItemService, ServiceProxy>();
 var backend = (ServiceProxy)(object)items;
 backend.Item = storedItem;
 var service = new DictionaryService(items, languages);
-DictionaryCache._cache.Clear();
-DictionaryCache._languages.Clear();
-DictionaryCache._languages[language.IsoCode] = language;
+DictionaryCache.Entries.Clear();
+DictionaryCache.Languages.Clear();
+DictionaryCache.Languages[language.IsoCode] = language;
 
 // With an empty cache, dictionary tree lookup must use the version-specific API
 // and return the existing translation rather than trying to create it again.
@@ -52,8 +52,17 @@ var handlerType = typeof(DictionaryService).Assembly.GetType("DictionaryHelper.N
 var handler = (INotificationAsyncHandler<DictionaryItemSavedNotification>)Activator.CreateInstance(
     handlerType, cache, null!, Activator.CreateInstance(typeof(NullLogger<>).MakeGenericType(handlerType))!)!;
 await handler.HandleAsync(new DictionaryItemSavedNotification(new[] { storedItem }, new EventMessages()), CancellationToken.None);
-Assert(DictionaryCache._cache["greeting-en-US"].Id == storedItem.Key, "Notification cached the translation identity.");
+Assert(DictionaryCache.Entries["greeting-en-US"].Id == storedItem.Key, "Notification cached the translation identity.");
 Assert(await service.GetValueByKeyAndCultureAsync("greeting", "en-US") == "Hello", "Cached translation could not be read.");
+// Read-only dotted lookups and defaults must behave identically on every target.
+var folderId = Guid.NewGuid();
+await cache.AddOrUpdateAsync("Global", folderId, "", null, "en-US");
+await cache.AddOrUpdateAsync("Empty", Guid.NewGuid(), "", folderId, "en-US");
+IDictionaryHelperService publicService = service;
+Assert(await publicService.GetValueByKeyAndCultureAsync("Global.Empty", "en-US", "Fallback") == "Fallback", "Dotted lookup did not apply its fallback.");
+Assert(publicService.GetDictionaryItem("Empty")!.Value == "", "Read fallback modified the cache.");
+Assert(await publicService.GetValueByKeyAndCultureAsync("Global.greeting", "en-US", "Default") == "Hello", "Global final key was not reused.");
+
 Console.WriteLine($"Compatibility checks passed on {System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription}.");
 
 static void Assert(bool condition, string message)

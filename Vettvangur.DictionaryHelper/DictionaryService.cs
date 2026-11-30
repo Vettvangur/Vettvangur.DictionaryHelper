@@ -9,7 +9,7 @@ using DictionaryItem = DictionaryHelper.Models.DictionaryItem;
 
 namespace DictionaryHelper;
 
-public class DictionaryService
+public class DictionaryService : IDictionaryHelperService
 {
     private readonly IDictionaryItemService _dictionaryItemService;
     private readonly ILanguageService _languageService;
@@ -24,25 +24,16 @@ public class DictionaryService
 
     public IEnumerable<DictionaryItem> GetAll()
     {
-        return DictionaryCache._cache.Select(x => x.Value);
+        return DictionaryCache.Snapshot();
     }
 
     public bool KeyExist(string key)
     {
-        return DictionaryCache._cache.Any(x => x.Value.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
+        return DictionaryCache.Snapshot().Any(x => x.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
     }
 
     public DictionaryItem? GetDictionaryItem(string key)
-    {
-        try
-        {
-            return DictionaryCache._cache.FirstOrDefault(x => x.Value.Key.Equals(key, StringComparison.OrdinalIgnoreCase)).Value;
-        }
-        catch
-        {
-            return null;
-        }
-    }
+        => DictionaryCache.Snapshot().FirstOrDefault(x => x.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
     public IEnumerable<DictionaryItem> GetChildren(string key, string culture)
     {
         // Look up the root item by key and culture
@@ -52,8 +43,7 @@ public class DictionaryService
             return Enumerable.Empty<DictionaryItem>();
 
         // Find and return only the direct children of the root item that match the culture
-        var children = DictionaryCache._cache
-            .Select(x => x.Value)
+        var children = DictionaryCache.Snapshot()
             .Where(x => x.Parent == rootItem.Id && x.Culture.Equals(culture, StringComparison.OrdinalIgnoreCase))
             .ToList();
 
@@ -70,8 +60,7 @@ public class DictionaryService
 
         // Read the cache once and group it by parent, so each level of the walk finds its
         // children directly instead of reading the whole cache again
-        var childrenByParent = DictionaryCache._cache
-            .Select(x => x.Value)
+        var childrenByParent = DictionaryCache.Snapshot()
             .Where(x => x.Culture.Equals(culture, StringComparison.OrdinalIgnoreCase))
             .ToLookup(x => x.Parent);
 
@@ -101,127 +90,97 @@ public class DictionaryService
 
     public IEnumerable<DictionaryItem> SearchByValueOrKey(string value)
     {
-        return DictionaryCache._cache.Where(x => x.Value.Value.InvariantContains(value) || x.Key.InvariantContains(value)).Select(x => x.Value);
+        return DictionaryCache.Snapshot().Where(x => x.Value.InvariantContains(value) || x.Key.InvariantContains(value));
     }
+
+    // Bounded stripes coordinate transient service instances without retaining every key forever.
+    private static readonly SemaphoreSlim[] CreationLocks = Enumerable.Range(0, 64)
+        .Select(_ => new SemaphoreSlim(1, 1)).ToArray();
 
     public async Task<DictionaryItem?> GetByKeyAndCultureAsync(string key, string culture, string? defaultValue = null, string? parentKey = null, bool create = false)
     {
-        var keys = new string[] { };
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        ArgumentNullException.ThrowIfNull(culture);
+        var keys = key.Split('.');
+        if (keys.Any(string.IsNullOrWhiteSpace))
+            throw new ArgumentException("Dictionary paths cannot contain empty segments.", nameof(key));
 
-        if (key.Contains(".", StringComparison.InvariantCultureIgnoreCase))
+        Guid? parent = null;
+        if (keys.Length == 1 && !string.IsNullOrEmpty(parentKey))
         {
-            keys = key.Split('.');
-
-            key = keys.Last();
-        }
-
-        DictionaryItem? parentItem = null;
-
-        if (keys.Length == 0 && !string.IsNullOrEmpty(parentKey))
-        {
-            parentItem = await GetDictionaryItemAsync(parentKey, null, culture).ConfigureAwait(false)
-                ?? throw new InvalidOperationException($"Dictionary parent item '{parentKey}' was not found.");
-        }
-
-        var existingItem = DictionaryCache.Find(key, culture, parentItem?.Id ?? Guid.Empty);
-
-        if (existingItem != null)
-        {
-            if (!string.IsNullOrEmpty(existingItem.Value) || !create)
+            var parentItem = create
+                ? await GetDictionaryItemAsync(parentKey, null, culture).ConfigureAwait(false)
+                : FindParent(parentKey, culture, Guid.Empty);
+            if (parentItem == null)
             {
-                return existingItem;
+                if (create) throw new InvalidOperationException($"Dictionary parent item '{parentKey}' was not found.");
+                return Fallback(keys[^1], culture, defaultValue);
             }
-
-            return await SetDefaultValueAsync(existingItem, defaultValue, culture).ConfigureAwait(false);
+            parent = parentItem.Id;
         }
 
-        if (create)
+        for (var i = 0; i < keys.Length; i++)
         {
-            if (keys.Length > 0)
-            {
-                var item = await CreateDictionaryTreeAsync(keys, defaultValue, culture).ConfigureAwait(false);
-
-                return item;
-            }
-            else
-            {
-                var item = await GetDictionaryItemAsync(key, parentItem?.Id, culture).ConfigureAwait(false);
-
-                if (item != null)
-                {
-                    return string.IsNullOrEmpty(item.Value)
-                        ? await SetDefaultValueAsync(item, defaultValue, culture).ConfigureAwait(false)
-                        : item;
-                }
-
-                item = await CreateDictionaryItemAsync(key, defaultValue, parentItem?.Id, culture).ConfigureAwait(false);
-
-                return item;
-            }
+            var final = i == keys.Length - 1;
+            var item = create
+                ? await GetOrCreateAsync(keys[i], parent, culture, final ? defaultValue : string.Empty,
+                    allowDifferentParent: final && keys.Length > 1).ConfigureAwait(false)
+                : final
+                    // Umbraco dictionary keys are globally unique. Preserve the existing rule
+                    // that a dotted path can reuse its final key even under another parent.
+                    ? DictionaryCache.Find(keys[i], culture, keys.Length > 1 ? null : parent ?? Guid.Empty)
+                    : FindParent(keys[i], culture, parent ?? Guid.Empty);
+            if (item == null) return Fallback(keys[^1], culture, defaultValue);
+            if (final)
+                return string.IsNullOrEmpty(item.Value) ? item.WithValue(defaultValue ?? string.Empty) : item;
+            parent = item.Id;
         }
-        else
-        {
-            return new DictionaryItem()
-            {
-                Id = Guid.Empty,
-                Culture = culture,
-                Key = key,
-                Value = defaultValue ?? ""
-            };
-        }
+        return Fallback(keys[^1], culture, defaultValue);
     }
 
     public async Task<string> GetValueByKeyAndCultureAsync(string key, string culture, string? defaultValue = null, string? parentKey = null, bool create = false)
+        => (await GetByKeyAndCultureAsync(key, culture, defaultValue, parentKey, create).ConfigureAwait(false))?.Value ?? defaultValue ?? string.Empty;
+
+    private static DictionaryItem? FindParent(string key, string culture, Guid parent)
+        => DictionaryCache.Find(key, culture, parent)
+            ?? DictionaryCache.Snapshot().FirstOrDefault(item => item.Parent == parent && item.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
+
+    private static DictionaryItem Fallback(string key, string culture, string? value)
+        => new() { Key = key, Culture = culture, Value = value ?? string.Empty };
+
+    private async Task<DictionaryItem?> GetOrCreateAsync(string key, Guid? parent, string culture, string? defaultValue, bool allowDifferentParent)
     {
-        var dict = await GetByKeyAndCultureAsync(key, culture, defaultValue, parentKey, create).ConfigureAwait(false);
-
-        if (dict != null)
+        var gate = CreationLocks[(uint)StringComparer.OrdinalIgnoreCase.GetHashCode(key) % (uint)CreationLocks.Length];
+        await gate.WaitAsync().ConfigureAwait(false);
+        try
         {
-            return dict.Value;
-        }
-
-        return string.Empty;
-    }
-
-    private async Task<DictionaryItem?> CreateDictionaryTreeAsync(string[] keys, string? defaultValue, string culture)
-    {
-        Guid? parent = null;
-        DictionaryItem? item = null;
-
-        for (int i = 0; i < keys.Length; i++)
-        {
-            var key = keys[i];
-            var isFinalKey = i == keys.Length - 1;
-            item = await GetDictionaryItemAsync(key, parent, culture, allowDifferentParent: isFinalKey).ConfigureAwait(false);
-
+            var item = await GetDictionaryItemAsync(key, parent, culture, allowDifferentParent).ConfigureAwait(false);
             if (item == null)
             {
-                item = await CreateDictionaryItemAsync(key, isFinalKey ? defaultValue : string.Empty, parent, culture).ConfigureAwait(false);
+                try
+                {
+                    item = await CreateDictionaryItemAsync(key, defaultValue, parent, culture).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    // Another server may have inserted the globally unique key after our lookup.
+                    // Recover only if it now exists with an acceptable parent; otherwise preserve the failure.
+                    item = await GetDictionaryItemAsync(key, parent, culture, allowDifferentParent).ConfigureAwait(false);
+                    if (item == null) throw;
+                }
             }
-
-            if (item == null)
-            {
-                return null;
-            }
-
-            if (isFinalKey)
-            {
-                return string.IsNullOrEmpty(item.Value)
-                    ? await SetDefaultValueAsync(item, defaultValue, culture).ConfigureAwait(false)
-                    : item;
-            }
-
-            parent = item.Id;
+            if (item != null && string.IsNullOrEmpty(item.Value))
+                item = await SetDefaultValueAsync(item, defaultValue, culture).ConfigureAwait(false);
+            if (item != null) DictionaryCache.Store(item);
+            return item;
         }
-
-        return null;
-
+        finally { gate.Release(); }
     }
 
     private async Task<DictionaryItem?> GetDictionaryItemAsync(string key, Guid? parent, string culture, bool allowDifferentParent = false)
     {
         var parentId = parent ?? Guid.Empty;
-        var cachedItem = DictionaryCache.Find(key, culture, parentId);
+        var cachedItem = DictionaryCache.Find(key, culture, allowDifferentParent ? null : parentId);
 
         if (cachedItem != null)
         {
@@ -265,7 +224,7 @@ public class DictionaryService
 
         if (translation == null)
         {
-            DictionaryCache._languages.TryGetValue(culture, out ILanguage? language);
+            DictionaryCache.Languages.TryGetValue(culture, out ILanguage? language);
             language ??= (await _languageService.GetAllAsync().ConfigureAwait(false))
                 .FirstOrDefault(x => x.IsoCode.Equals(culture, StringComparison.OrdinalIgnoreCase));
 
@@ -280,6 +239,8 @@ public class DictionaryService
         }
         else
         {
+            // A previous request/server may have filled this value since the cache read.
+            if (!string.IsNullOrEmpty(translation.Value)) return item.WithValue(translation.Value);
             translation.Value = defaultValue;
         }
 
@@ -294,13 +255,12 @@ public class DictionaryService
         }
 
 #endif
-        item.Value = defaultValue;
-        return item;
+        return item.WithValue(defaultValue);
     }
 
     private async Task<DictionaryItem?> CreateDictionaryItemAsync(string key, string? defaultValue, Guid? parent, string culture)
     {
-        DictionaryCache._languages.TryGetValue(culture, out ILanguage? language);
+        DictionaryCache.Languages.TryGetValue(culture, out ILanguage? language);
 
         if (language != null)
         {
@@ -308,7 +268,7 @@ public class DictionaryService
 
             var translations = new List<DictionaryTranslation>();
 
-            foreach (var la in DictionaryCache._languages)
+            foreach (var la in DictionaryCache.Languages)
             {
                 translations.Add(new DictionaryTranslation(
                     la.Value,
