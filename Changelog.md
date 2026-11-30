@@ -1,5 +1,22 @@
 # Changelog
 
+## [6.0.0-rc](https://github.com/Vettvangur/Vettvangur.DictionaryHelper/compare/Vettvangur.DictionaryHelper-v5.1.0-rc...Vettvangur.DictionaryHelper-v6.0.0-rc) (2026-11-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* DictionaryCache fields are no longer public and DictionaryItem properties are init-only. Use the injected service for reads and object initializers for new items.
+
+### Features
+
+* add culture fallback and parameterized plural translations ([facb6e1](https://github.com/Vettvangur/Vettvangur.DictionaryHelper/commit/facb6e1a0349737c425cfc55d4ffd74af3627d05))
+* add culture fallback and parameterized plural translations ([cb85efc](https://github.com/Vettvangur/Vettvangur.DictionaryHelper/commit/cb85efccf6dbe82720c4ac15d6214f88a0b6efad))
+
+
+### Bug Fixes
+
+* correct dictionary lookups and encapsulate cached items ([bad9aee](https://github.com/Vettvangur/Vettvangur.DictionaryHelper/commit/bad9aee08a39f8e18a06ab25dc2f5242f94efbef))
+
 ## [5.1.0-rc](https://github.com/Vettvangur/Vettvangur.DictionaryHelper/compare/Vettvangur.DictionaryHelper-v5.0.3...Vettvangur.DictionaryHelper-v5.1.0-rc) (2026-11-30)
 
 
