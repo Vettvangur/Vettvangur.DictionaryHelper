@@ -44,6 +44,8 @@ jobs:
         run: |
           dotnet restore --force-evaluate -p:UmbracoNet10Version=18.3.1
           dotnet build -c Release --no-restore -p:UmbracoNet10Version=18.3.1 -p:GeneratePackageOnBuild=false
+      - name: Run regression tests on Umbraco 18
+        run: dotnet test -c Release --no-build --no-restore -p:UmbracoNet10Version=18.3.1
       - name: Run compatibility checks on Umbraco 18
         run: |
           dotnet restore tests/Compatibility/Compatibility.csproj --force-evaluate -p:UmbracoNet10Version=18.3.1

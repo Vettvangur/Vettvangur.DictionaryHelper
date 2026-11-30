@@ -1,4 +1,5 @@
 using System.Reflection;
+using Microsoft.Extensions.Options;
 using DictionaryHelper;
 using DictionaryService = DictionaryHelper.DictionaryService;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -62,6 +63,14 @@ IDictionaryHelperService publicService = service;
 Assert(await publicService.GetValueByKeyAndCultureAsync("Global.Empty", "en-US", "Fallback") == "Fallback", "Dotted lookup did not apply its fallback.");
 Assert(publicService.GetDictionaryItem("Empty")!.Value == "", "Read fallback modified the cache.");
 Assert(await publicService.GetValueByKeyAndCultureAsync("Global.greeting", "en-US", "Default") == "Hello", "Global final key was not reused.");
+
+// Fallback and ICU plural support must also work with each Umbraco dependency set.
+var localized = new DictionaryService(items, languages, Options.Create(new DictionaryHelperOptions { FallbackCultures = ["en-US"] }));
+await cache.AddOrUpdateAsync("Count", Guid.NewGuid(), "{name}: {count, plural, one {one item} other {# items}}", null, "en-US");
+var formatted = await localized.GetFormattedValueByKeyAndCultureAsync("Count", "is-IS", new Dictionary<string, object?> { ["name"] = "Cart", ["count"] = 21 });
+Assert(formatted == "Cart: 21 items", "Fallback template did not use English plural rules.");
+await cache.AddOrUpdateAsync("Count", Guid.NewGuid(), "{count, plural, one {one} other {other}}", null, "is-IS");
+Assert(await localized.GetFormattedValueByKeyAndCultureAsync("Count", "is-IS", new Dictionary<string, object?> { ["count"] = 21 }) == "one", "Icelandic plural rules were not applied.");
 
 Console.WriteLine($"Compatibility checks passed on {System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription}.");
 

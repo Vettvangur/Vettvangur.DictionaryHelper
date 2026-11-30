@@ -14,6 +14,11 @@ class DictionaryComposer : IComposer
 {
     public void Compose(IUmbracoBuilder builder)
     {
+        builder.Services.AddOptions<DictionaryHelperOptions>()
+            .Bind(builder.Config.GetSection(DictionaryHelperOptions.SectionName))
+            .Validate(DictionaryHelperOptions.IsValid, "DictionaryHelper fallback settings must contain valid, non-empty culture names.")
+            .ValidateOnStart();
+
         builder.Services
             .AddTransient<DictionaryCache>()
             .AddTransient<DictionaryService>()

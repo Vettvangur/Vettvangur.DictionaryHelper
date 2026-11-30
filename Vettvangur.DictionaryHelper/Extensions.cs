@@ -34,4 +34,9 @@ public static class Extensions
     /// <summary>Returns a translation using the explicitly injected helper service.</summary>
     public static Task<string> DictionaryValue(this IDictionaryHelperService service, string key, string? defaultValue = null, string? parentKey = null, bool create = false)
         => service.GetValueByKeyAndCultureAsync(key, System.Globalization.CultureInfo.CurrentCulture.Name, defaultValue, parentKey, create);
+
+    /// <summary>Formats a translation with named arguments using the current culture.</summary>
+    public static Task<string> DictionaryFormat(this IDictionaryHelperService service, string key,
+        IReadOnlyDictionary<string, object?> arguments, string? defaultValue = null, string? parentKey = null, bool create = false)
+        => service.GetFormattedValueByKeyAndCultureAsync(key, System.Globalization.CultureInfo.CurrentCulture.Name, arguments, defaultValue, parentKey, create);
 }
