@@ -1,5 +1,13 @@
 # Changelog
 
+## [6.0.0](https://github.com/Vettvangur/Vettvangur.DictionaryHelper/compare/Vettvangur.DictionaryHelper-v6.0.0-rc...Vettvangur.DictionaryHelper-v6.0.0) (2026-11-30)
+
+
+### Bug Fixes
+
+* release stable version 6.0.0 ([8abab71](https://github.com/Vettvangur/Vettvangur.DictionaryHelper/commit/8abab713d906732ccd017158fcb7fea470ac86dd))
+* release stable version 6.0.0 ([7ff3db6](https://github.com/Vettvangur/Vettvangur.DictionaryHelper/commit/7ff3db69f7bae27793943856d698144debd70c06))
+
 ## [6.0.0-rc](https://github.com/Vettvangur/Vettvangur.DictionaryHelper/compare/Vettvangur.DictionaryHelper-v5.1.0-rc...Vettvangur.DictionaryHelper-v6.0.0-rc) (2026-11-30)
 
 
