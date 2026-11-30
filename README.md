@@ -99,6 +99,105 @@ The old `Umbraco.DictionaryValue(...)` extension remains available but is deprec
 Only that compatibility extension retains the startup resolver, and it resolves the
 service inside a disposable DI scope. Prefer the injected interface for new code.
 
+### Configurable culture fallback
+
+Fallback is opt-in. Configure it in `appsettings.json`:
+
+```json
+{
+  "DictionaryHelper": {
+    "CultureFallbacks": {
+      "is-IS": ["en-GB", "en-US"]
+    },
+    "UseParentCultures": true,
+    "FallbackCultures": ["en-US"]
+  }
+}
+```
+
+Lookups try these candidates in order:
+
+1. The requested culture.
+2. Its explicitly configured `CultureFallbacks` list.
+3. Its neutral parent cultures when `UseParentCultures` is enabled, such as `en-AU` → `en`.
+4. The global `FallbackCultures` list.
+5. The caller's default, or an empty string.
+
+Missing and empty translations continue to the next candidate. Whitespace-only values
+are treated as intentional translations. Culture matching is case-insensitive, duplicates
+are skipped, and per-culture lists are not recursively expanded. Invalid configuration
+fails options validation at application startup. No fallback is assumed from Umbraco's
+default language; list the desired languages explicitly.
+
+These settings apply to `GetByKeyAndCultureAsync`, `GetValueByKeyAndCultureAsync`, and
+the formatting API. Collection/search methods continue to return the actual cached items.
+A returned item's `Culture` identifies the language that supplied the text. Fallback
+values are never copied to the requested culture or saved to Umbraco. Even with
+`create: true`, an available fallback is returned without writing. If all candidates
+are missing/empty, creation stores only the caller's default in the requested culture.
+
+For code-based overrides, use `services.PostConfigure<DictionaryHelperOptions>(...)`.
+The existing two-argument `DictionaryService` constructor retains exact-culture behavior;
+DI uses the constructor accepting `IOptions<DictionaryHelperOptions>`.
+
+### Named parameters and plural forms
+
+Store an ICU MessageFormat template as the dictionary value. Formatting is explicit:
+ordinary lookup methods return the original text, so existing braces in translations
+are not interpreted unexpectedly.
+
+For a `Welcome` item, store:
+
+```text
+Welcome back, {name}!
+```
+
+```csharp
+var text = await dictionary.GetFormattedValueByKeyAndCultureAsync(
+    "Welcome", "en-US",
+    new Dictionary<string, object?> { ["name"] = "Anna" });
+// Welcome back, Anna!
+```
+
+For a `CartCount` item, store a separate template in each language, for example:
+
+```text
+English:   {count, plural, =0 {Your cart is empty} one {# item in your cart} other {# items in your cart}}
+Icelandic: {count, plural, =0 {Karfan er tóm} one {# vara í körfunni} other {# vörur í körfunni}}
+```
+
+```csharp
+var text = await dictionary.GetFormattedValueByKeyAndCultureAsync(
+    "CartCount", "is-IS",
+    new Dictionary<string, object?> { ["count"] = 21 });
+// 21 vara í körfunni
+```
+
+`count` must be numeric, not a localized numeric string. Categories such as `one`,
+`two`, `few`, `many`, and `other` follow the template language's CLDR plural rules;
+`=0` is an exact-number override. Include `other` in plural templates. English and
+Icelandic choose different forms for 21. If the selected template comes from an
+English fallback, it uses English plural rules and number/date formatting.
+
+In Razor, the injected service also has a current-culture shorthand:
+
+```cshtml
+@await Dictionary.DictionaryFormat("CartCount", new Dictionary<string, object?> { ["count"] = 3 })
+```
+
+Named numbers can use `{amount, number}`. Quote literal braces with apostrophes,
+for example `'{name}'` displays `{name}`; doubled apostrophes display one apostrophe.
+Argument names are case-sensitive. Arguments are substituted as values and are not reparsed as templates. Returned
+strings receive Razor's normal encoding; this API does not return HTML markup objects.
+
+The optional `defaultValue` is also a template. With `create: true`, only that raw
+pattern is saved, never a rendered string containing a user's name or count. Rendered
+results do not replace cached templates. Missing arguments or malformed templates
+throw `FormatException` containing the key and source culture, with the underlying
+formatter error as the inner exception.
+
+Formatting uses [MessageFormat](https://github.com/jeffijoe/messageformat.net) 8.0.0.
+
 ### Legacy usage with Umbraco helper:
 
 

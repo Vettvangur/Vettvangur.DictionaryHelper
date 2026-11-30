@@ -2,6 +2,9 @@
 using ILanguageService = Umbraco.Cms.Core.Services.ILocalizationService;
 using IDictionaryItemService = Umbraco.Cms.Core.Services.ILocalizationService;
 #endif
+using System.Globalization;
+using Jeffijoe.MessageFormat;
+using Microsoft.Extensions.Options;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Extensions;
@@ -13,13 +16,16 @@ public class DictionaryService : IDictionaryHelperService
 {
     private readonly IDictionaryItemService _dictionaryItemService;
     private readonly ILanguageService _languageService;
-    public DictionaryService(
-        IDictionaryItemService dictionaryItemService,
-        ILanguageService languageService
-        )
+    private readonly CultureFallbackPolicy _fallbackPolicy;
+    public DictionaryService(IDictionaryItemService dictionaryItemService, ILanguageService languageService)
+        : this(dictionaryItemService, languageService, Options.Create(new DictionaryHelperOptions())) { }
+
+    public DictionaryService(IDictionaryItemService dictionaryItemService, ILanguageService languageService,
+        IOptions<DictionaryHelperOptions> options)
     {
         _dictionaryItemService = dictionaryItemService;
         _languageService = languageService;
+        _fallbackPolicy = new CultureFallbackPolicy(options.Value);
     }
 
     public IEnumerable<DictionaryItem> GetAll()
@@ -98,6 +104,44 @@ public class DictionaryService : IDictionaryHelperService
         .Select(_ => new SemaphoreSlim(1, 1)).ToArray();
 
     public async Task<DictionaryItem?> GetByKeyAndCultureAsync(string key, string culture, string? defaultValue = null, string? parentKey = null, bool create = false)
+    {
+        ArgumentNullException.ThrowIfNull(culture);
+        DictionaryItem? requested = null;
+        foreach (var candidate in _fallbackPolicy.GetCultures(culture))
+        {
+            var item = await GetExactAsync(key, candidate, null, parentKey, create: false).ConfigureAwait(false);
+            requested ??= item;
+            if (!string.IsNullOrEmpty(item?.Value)) return item;
+        }
+
+        // Fallbacks are read-only. Only persist the caller's default in the requested culture
+        // when no configured culture supplies a translation.
+        if (create) return await GetExactAsync(key, culture, defaultValue, parentKey, create: true).ConfigureAwait(false);
+        return requested?.WithValue(defaultValue ?? string.Empty);
+    }
+
+    /// <summary>Formats an ICU MessageFormat translation using the culture that supplied its template.</summary>
+    public async Task<string> GetFormattedValueByKeyAndCultureAsync(string key, string culture,
+        IReadOnlyDictionary<string, object?> arguments, string? defaultValue = null, string? parentKey = null, bool create = false)
+    {
+        ArgumentNullException.ThrowIfNull(arguments);
+        var item = await GetByKeyAndCultureAsync(key, culture, defaultValue, parentKey, create).ConfigureAwait(false);
+        var template = item?.Value ?? string.Empty;
+        if (template.Length == 0) return string.Empty;
+        var sourceCulture = CultureInfo.GetCultureInfo(item?.Culture ?? culture);
+        try
+        {
+            // No global formatter state, unbounded parsed-template cache, or rendered-value cache.
+            var formatter = new MessageFormatter(useCache: false);
+            return formatter.FormatMessage(template, arguments, sourceCulture);
+        }
+        catch (Exception ex) when (ex is MessageFormatterException or FormatException or KeyNotFoundException or ArgumentException)
+        {
+            throw new FormatException($"Cannot format dictionary key '{key}' for culture '{sourceCulture.Name}'.", ex);
+        }
+    }
+
+    private async Task<DictionaryItem?> GetExactAsync(string key, string culture, string? defaultValue = null, string? parentKey = null, bool create = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
         ArgumentNullException.ThrowIfNull(culture);

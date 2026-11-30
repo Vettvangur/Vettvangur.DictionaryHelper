@@ -13,4 +13,6 @@ public interface IDictionaryHelperService
     IEnumerable<DictionaryItem> SearchByValueOrKey(string value);
     Task<DictionaryItem?> GetByKeyAndCultureAsync(string key, string culture, string? defaultValue = null, string? parentKey = null, bool create = false);
     Task<string> GetValueByKeyAndCultureAsync(string key, string culture, string? defaultValue = null, string? parentKey = null, bool create = false);
+    /// <summary>Formats an ICU template with named arguments and culture-specific plural rules.</summary>
+    Task<string> GetFormattedValueByKeyAndCultureAsync(string key, string culture, IReadOnlyDictionary<string, object?> arguments, string? defaultValue = null, string? parentKey = null, bool create = false);
 }
