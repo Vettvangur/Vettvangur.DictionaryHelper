@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.1.0-rc](https://github.com/Vettvangur/Vettvangur.DictionaryHelper/compare/Vettvangur.DictionaryHelper-v5.0.3...Vettvangur.DictionaryHelper-v5.1.0-rc) (2026-11-30)
+
+
+### Features
+
+* support Umbraco 13, 17, 18 and 19 in one package ([e162bc0](https://github.com/Vettvangur/Vettvangur.DictionaryHelper/commit/e162bc01450553ce4c2f9baf931ac21025ee2a4b))
+* support Umbraco 13, 17, 18 and 19 in one package ([cb35908](https://github.com/Vettvangur/Vettvangur.DictionaryHelper/commit/cb35908d8fe38d09094365c52ba6e5aae62ee1d0))
+
 ## [5.0.3](https://github.com/Vettvangur/Vettvangur.DictionaryHelper/compare/Vettvangur.DictionaryHelper-v5.0.2...Vettvangur.DictionaryHelper-v5.0.3) (2026-11-26)
 
 
