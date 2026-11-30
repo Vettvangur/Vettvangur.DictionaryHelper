@@ -1,3 +1,6 @@
+#if NET8_0
+using IDictionaryItemService = Umbraco.Cms.Core.Services.ILocalizationService;
+#endif
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Umbraco.Cms.Core.Composing;
@@ -18,7 +21,9 @@ class DictionaryComposer : IComposer
             .AddTransient<DictionaryRepository>()
             ;
 
-        //builder.SearchableTrees().Add<SearchTree>();
+#if NET8_0
+        builder.SearchableTrees().Add<SearchTree>();
+#endif
 
         builder
             .AddNotificationAsyncHandler<DictionaryItemSavedNotification, NotificationHandlers>()
@@ -29,7 +34,11 @@ class DictionaryComposer : IComposer
     }
 }
 
+#if NET8_0
+class Startup : IComponent
+#else
 class Startup : IAsyncComponent
+#endif
 {
     readonly DictionaryCache _dictionaryCache;
     readonly IServiceProvider _factory;
@@ -39,6 +48,12 @@ class Startup : IAsyncComponent
         _dictionaryCache = dictionaryCache;
         _factory = factory;
     }
+
+#if NET8_0
+    public void Initialize() => InitializeAsync(false, CancellationToken.None).GetAwaiter().GetResult();
+
+    public void Terminate() { }
+#endif
 
     public async Task InitializeAsync(bool isRestarting, CancellationToken cancellationToken)
     {
@@ -104,7 +119,7 @@ class NotificationHandlers :
         {
             foreach (var t in e.Translations)
             {
-                await _dictionaryCache.AddOrUpdateAsync(e.ItemKey, t.Key, t.Value, e.ParentId, t.LanguageIsoCode).ConfigureAwait(false);
+                await _dictionaryCache.AddOrUpdateAsync(e.ItemKey, e.Key, t.Value, e.ParentId, t.LanguageIsoCode).ConfigureAwait(false);
             }
         }
     }

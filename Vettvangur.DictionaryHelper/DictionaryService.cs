@@ -1,3 +1,7 @@
+#if NET8_0
+using ILanguageService = Umbraco.Cms.Core.Services.ILocalizationService;
+using IDictionaryItemService = Umbraco.Cms.Core.Services.ILocalizationService;
+#endif
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Extensions;
@@ -281,6 +285,9 @@ public class DictionaryService
             translation.Value = defaultValue;
         }
 
+#if NET8_0
+        _dictionaryItemService.Save(dictionaryItem);
+#else
         var update = await _dictionaryItemService.UpdateAsync(dictionaryItem, Guid.Empty).ConfigureAwait(false);
 
         if (!update.Success)
@@ -288,6 +295,7 @@ public class DictionaryService
             throw new Exception($"Failed to update dictionary item. Key: {item.Key} Status: {update.Status}", update.Exception);
         }
 
+#endif
         item.Value = defaultValue;
         return item;
     }
@@ -311,6 +319,17 @@ public class DictionaryService
 
             dictItem.Translations = translations;
 
+#if NET8_0
+            _dictionaryItemService.Save(dictItem);
+            return new DictionaryItem
+            {
+                Culture = culture,
+                Id = dictItem.Key,
+                Key = key,
+                Value = defaultValue ?? "",
+                Parent = parent ?? Guid.Empty
+            };
+#else
             var dict = await _dictionaryItemService.CreateAsync(dictItem, Guid.Empty).ConfigureAwait(false);
 
             if (dict.Success)
@@ -329,6 +348,7 @@ public class DictionaryService
 
             throw new Exception($"Failed to create dictionary item. Key: {key} Status: {dict.Status.ToString()}", dict.Exception);
 
+#endif
         }
 
         return null;

@@ -1,3 +1,6 @@
+#if NET8_0
+using ILanguageService = Umbraco.Cms.Core.Services.ILocalizationService;
+#endif
 using DictionaryHelper.Models;
 using Microsoft.Extensions.Logging;
 using System.Collections.Concurrent;

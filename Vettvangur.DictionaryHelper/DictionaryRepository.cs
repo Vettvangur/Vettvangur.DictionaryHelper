@@ -16,7 +16,12 @@ public class DictionaryRepository
     {
         using (var scope = _scopeProvider.CreateScope())
         {
+#if NET8_0
+            ct.ThrowIfCancellationRequested();
+            var data = await scope.Database.FetchAsync<CmsDictionary>().ConfigureAwait(false);
+#else
             var data = await scope.Database.FetchAsync<CmsDictionary>(ct).ConfigureAwait(false);
+#endif
             scope.Complete();
 
             return data;
@@ -27,7 +32,12 @@ public class DictionaryRepository
     {
         using (var scope = _scopeProvider.CreateScope())
         {
+#if NET8_0
+            ct.ThrowIfCancellationRequested();
+            var data = await scope.Database.FetchAsync<CmsLanguageText>().ConfigureAwait(false);
+#else
             var data = await scope.Database.FetchAsync<CmsLanguageText>(ct).ConfigureAwait(false);
+#endif
             scope.Complete();
 
             return data;
