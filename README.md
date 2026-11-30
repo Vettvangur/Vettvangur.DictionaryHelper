@@ -17,11 +17,11 @@ on every supported version. When migrating from the older synchronous package, a
 `await` to helper calls and use `GetValueByKeyAndCultureAsync` on the service.
 The legacy backoffice dictionary search tree is available only on Umbraco 13.
 
-The consolidated package is a prerelease while it depends on the Umbraco 19 release
-candidate. After publishing, install it with:
+The package uses stable release versions. Umbraco 19 support remains preview while
+its dependency is a release candidate. Install version 6.0.0 with:
 
 ```sh
-dotnet add package Vettvangur.DictionaryHelper --prerelease
+dotnet add package Vettvangur.DictionaryHelper --version 6.0.0
 ```
 
 ### Build and release
@@ -52,10 +52,10 @@ dotnet build -c Release --no-restore -p:UmbracoNet10Version=18.3.1 -p:GeneratePa
 dotnet restore --force-evaluate
 ```
 
-Releases now run from `main`. Release Please uses Conventional Commits and produces
-`rc` prereleases until Umbraco 19 is stable. At that point, update `UmbracoNet11Version`
-to the stable release, regenerate the lock file, and remove `versioning`,
-`prerelease-type`, and `prerelease` from `.release-please-config.json`.
+Releases run from `main`. Release Please uses Conventional Commits and produces
+stable package versions. The .NET 11 asset currently references Umbraco 19 RC2;
+NuGet reports NU5104 when packing this stable package with that preview dependency.
+When Umbraco 19 is stable, update `UmbracoNet11Version` and regenerate the lock file.
 Manual workflow runs build and pack by default; publishing requires selecting
 `publish` on `main`.
 
