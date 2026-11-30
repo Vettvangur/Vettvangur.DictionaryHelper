@@ -10,7 +10,10 @@
           "path": "Vettvangur.DictionaryHelper/DictionaryHelper.csproj",
           "xpath": "/Project/PropertyGroup/Version"
         }
-      ]
+      ],
+      "versioning": "prerelease",
+      "prerelease-type": "rc",
+      "prerelease": true
     }
   }
 }

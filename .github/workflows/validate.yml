@@ -1,0 +1,50 @@
+name: validate
+
+on:
+  pull_request:
+  push:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  build-package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+            11.0.x
+      - name: Restore locked dependencies
+        run: dotnet restore --locked-mode
+      - name: Build Umbraco 13, 17, and 19
+        run: dotnet build -c Release --no-restore
+      - name: Run cache regression tests
+        run: dotnet test -c Release --no-build --no-restore
+      - name: Pack
+        run: dotnet pack -c Release --no-build -o ./artifacts
+      - name: Verify package assets
+        shell: bash
+        run: |
+          unzip -l ./artifacts/*.nupkg > ./artifacts/contents.txt
+          for framework in net8.0 net10.0 net11.0; do
+            grep -q "lib/$framework/DictionaryHelper.dll" ./artifacts/contents.txt
+          done
+      - name: Run compatibility checks on Umbraco 13, 17, and 19
+        run: |
+          dotnet restore tests/Compatibility/Compatibility.csproj
+          for framework in net8.0 net10.0 net11.0; do
+            dotnet run --project tests/Compatibility -c Release -f "$framework" --no-restore
+          done
+      - name: Build against Umbraco 18
+        run: |
+          dotnet restore --force-evaluate -p:UmbracoNet10Version=18.3.1
+          dotnet build -c Release --no-restore -p:UmbracoNet10Version=18.3.1 -p:GeneratePackageOnBuild=false
+      - name: Run compatibility checks on Umbraco 18
+        run: |
+          dotnet restore tests/Compatibility/Compatibility.csproj --force-evaluate -p:UmbracoNet10Version=18.3.1
+          dotnet run --project tests/Compatibility -c Release -f net10.0 --no-restore -p:UmbracoNet10Version=18.3.1

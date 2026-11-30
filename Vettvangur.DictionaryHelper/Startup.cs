@@ -20,12 +20,16 @@ class DictionaryComposer : IComposer
             .AddTransient<DictionaryRepository>()
             ;
 
-        //builder.SearchableTrees().Add<SearchTree>();
+#if NET8_0
+        builder.SearchableTrees().Add<SearchTree>();
+#endif
 
         builder
             .AddNotificationAsyncHandler<DictionaryItemSavedNotification, NotificationHandlers>()
             .AddNotificationAsyncHandler<DictionaryItemDeletedNotification, NotificationHandlers>()
+#if !NET8_0
             .AddNotificationAsyncHandler<DictionaryItemMovedNotification, NotificationHandlers>()
+#endif
             .AddNotificationAsyncHandler<DictionaryCacheRefresherNotification, NotificationHandlers>()
         ;
 
@@ -33,7 +37,11 @@ class DictionaryComposer : IComposer
     }
 }
 
+#if NET8_0
+class Startup : IComponent
+#else
 class Startup : IAsyncComponent
+#endif
 {
     readonly DictionaryCache _dictionaryCache;
     readonly IServiceProvider _factory;
@@ -43,6 +51,12 @@ class Startup : IAsyncComponent
         _dictionaryCache = dictionaryCache;
         _factory = factory;
     }
+
+#if NET8_0
+    public void Initialize() => InitializeAsync(false, CancellationToken.None).GetAwaiter().GetResult();
+
+    public void Terminate() { }
+#endif
 
     public async Task InitializeAsync(bool isRestarting, CancellationToken cancellationToken)
     {
@@ -59,7 +73,9 @@ class Startup : IAsyncComponent
 class NotificationHandlers :
     INotificationAsyncHandler<DictionaryItemSavedNotification>,
     INotificationAsyncHandler<DictionaryItemDeletedNotification>,
+#if !NET8_0
     INotificationAsyncHandler<DictionaryItemMovedNotification>,
+#endif
     INotificationAsyncHandler<DictionaryCacheRefresherNotification>
 {
     readonly DictionaryCache _dictionaryCache;
@@ -97,7 +113,7 @@ class NotificationHandlers :
         {
             foreach (var t in e.Translations)
             {
-                await _dictionaryCache.AddOrUpdateAsync(e.ItemKey, t.Key, t.Value, e.ParentId, t.LanguageIsoCode).ConfigureAwait(false);
+                await _dictionaryCache.AddOrUpdateAsync(e.ItemKey, e.Key, t.Value, e.ParentId, t.LanguageIsoCode).ConfigureAwait(false);
             }
 
             // After a rename, the old name stops returning the text
@@ -106,6 +122,7 @@ class NotificationHandlers :
         }
     }
 
+#if !NET8_0
     public Task HandleAsync(DictionaryItemMovedNotification notification, CancellationToken cancellationToken)
     {
         try
@@ -127,6 +144,8 @@ class NotificationHandlers :
 
         return Task.CompletedTask;
     }
+
+#endif
 
     public async Task HandleAsync(DictionaryCacheRefresherNotification notification, CancellationToken cancellationToken)
     {

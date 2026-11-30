@@ -9,7 +9,7 @@ on:
         type: boolean
         description: "Publish packages to NuGet"
         required: false
-        default: true
+        default: false
 
 permissions:
   contents: write
@@ -21,6 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - id: rp
+        if: github.event_name == 'push'
         uses: googleapis/release-please-action@v4
         with:
           target-branch: "main"
@@ -33,18 +34,21 @@ jobs:
       - uses: actions/setup-dotnet@v4
         if: ${{ steps.rp.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch' }}
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: |
+            8.0.x
+            10.0.x
+            11.0.x
 
       - name: Restore
         if: ${{ steps.rp.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch' }}
-        run: dotnet restore
+        run: dotnet restore --locked-mode
 
       - name: Build (Release)
         if: ${{ steps.rp.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch' }}
         run: dotnet build -c Release --no-restore
 
       - name: Pack
-        if: ${{ steps.rp.outputs.release_created == 'true' || (github.event_name == 'workflow_dispatch' && inputs.publish) }}
+        if: ${{ steps.rp.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch' }}
         run: |
           mkdir -p artifacts
           dotnet pack "Vettvangur.DictionaryHelper/DictionaryHelper.csproj" \
@@ -52,13 +56,13 @@ jobs:
 
       - name: NuGet Login (OIDC)
         id: login
-        if: ${{ steps.rp.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch' }}
+        if: ${{ github.ref == 'refs/heads/main' && (steps.rp.outputs.release_created == 'true' || (github.event_name == 'workflow_dispatch' && inputs.publish)) }}
         uses: NuGet/login@v1
         with:
           user: Vettvangur
 
       - name: Push to NuGet.org
-        if: ${{ steps.rp.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch' }}
+        if: ${{ github.ref == 'refs/heads/main' && (steps.rp.outputs.release_created == 'true' || (github.event_name == 'workflow_dispatch' && inputs.publish)) }}
         run: |
           dotnet nuget push "./artifacts/*.nupkg" \
             --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" \

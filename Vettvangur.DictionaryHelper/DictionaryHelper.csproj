@@ -1,20 +1,22 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFrameworks>net8.0;net10.0;net11.0</TargetFrameworks>
+    <UmbracoNet10Version Condition="'$(UmbracoNet10Version)' == ''">17.0.2</UmbracoNet10Version>
+    <UmbracoNet11Version Condition="'$(UmbracoNet11Version)' == ''">19.0.0-rc2</UmbracoNet11Version>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
 
     <!-- Package properties -->
     <PackageId>Vettvangur.DictionaryHelper</PackageId>
-    <Version>5.0.3</Version>
+    <Version>5.1.0-rc.1</Version>
     <Title>Vettvangur Dictionary Helper</Title>
     <Authors>Vettvangur</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/Vettvangur/Vettvangur.DictionaryHelper</PackageProjectUrl>
     <RepositoryUrl>https://github.com/Vettvangur/Vettvangur.DictionaryHelper</RepositoryUrl>
     <Description>Umbraco helper to fetch dictionary items for Umbraco</Description>
-    <PackageReleaseNotes>Release for Umbraco 17 and 18</PackageReleaseNotes>
+    <PackageReleaseNotes>One package for Umbraco 13, 17, 18, and 19 (preview).</PackageReleaseNotes>
     <Copyright>Copyright 2023</Copyright>
     <PackageTags>Umbraco Dictionary</PackageTags>
 
@@ -38,11 +40,6 @@
     
   </PropertyGroup>
 
-  <!-- Package icon -->
-  <ItemGroup>
-    <None Include="..\VV_Logo.png" Pack="true" PackagePath="images\"/>
-  </ItemGroup>
-
   <ItemGroup>
     <None Include="../VV_Logo.png" Pack="true" PackagePath=""/>
     <None Include="../README.md" Pack="true" PackagePath=""/>
@@ -50,13 +47,26 @@
   </ItemGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="DictionaryHelper.Tests"/>
+    <InternalsVisibleTo Include="DictionaryHelper.Tests" />
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="8.0.0" PrivateAssets="All"/>
-    <PackageReference Include="Umbraco.Cms.Core" Version="17.0.2"/>
-    <PackageReference Include="Umbraco.Cms.Web.Website" Version="17.0.2"/>
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="8.0.0" PrivateAssets="All" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
+    <PackageReference Include="Umbraco.Cms.Core" Version="[13.13.0,14.0.0)" />
+    <PackageReference Include="Umbraco.Cms.Web.Website" Version="[13.13.0,14.0.0)" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <PackageReference Include="Umbraco.Cms.Core" Version="[$(UmbracoNet10Version),19.0.0)" />
+    <PackageReference Include="Umbraco.Cms.Web.Website" Version="[$(UmbracoNet10Version),19.0.0)" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net11.0'">
+    <PackageReference Include="Umbraco.Cms.Core" Version="[$(UmbracoNet11Version),20.0.0)" />
+    <PackageReference Include="Umbraco.Cms.Web.Website" Version="[$(UmbracoNet11Version),20.0.0)" />
   </ItemGroup>
 
 </Project>
