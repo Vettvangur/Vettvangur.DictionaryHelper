@@ -50,7 +50,7 @@ Assert(value == "Default" && backend.Saves == 2, "Umbraco 13 default translation
 var cache = new DictionaryCache(languages, null!, NullLogger<DictionaryCache>.Instance);
 var handlerType = typeof(DictionaryService).Assembly.GetType("DictionaryHelper.NotificationHandlers", throwOnError: true)!;
 var handler = (INotificationAsyncHandler<DictionaryItemSavedNotification>)Activator.CreateInstance(
-    handlerType, cache, NullLogger<DictionaryItemDeletingNotification>.Instance, items)!;
+    handlerType, cache, null!, Activator.CreateInstance(typeof(NullLogger<>).MakeGenericType(handlerType))!)!;
 await handler.HandleAsync(new DictionaryItemSavedNotification(new[] { storedItem }, new EventMessages()), CancellationToken.None);
 Assert(DictionaryCache._cache["greeting-en-US"].Id == storedItem.Key, "Notification cached the translation identity.");
 Assert(await service.GetValueByKeyAndCultureAsync("greeting", "en-US") == "Hello", "Cached translation could not be read.");

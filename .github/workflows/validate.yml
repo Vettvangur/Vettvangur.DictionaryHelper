@@ -23,6 +23,8 @@ jobs:
         run: dotnet restore --locked-mode
       - name: Build Umbraco 13, 17, and 19
         run: dotnet build -c Release --no-restore
+      - name: Run cache regression tests
+        run: dotnet test -c Release --no-build --no-restore
       - name: Pack
         run: dotnet pack -c Release --no-build -o ./artifacts
       - name: Verify package assets
