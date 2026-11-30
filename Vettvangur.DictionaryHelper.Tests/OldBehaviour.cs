@@ -56,7 +56,7 @@ internal static class OldBehaviour
 
     /// <summary>GetByKeyAndCultureAsync's and GetDictionaryItemAsync's search of the cache.</summary>
     public static DictionaryItem? Find(string key, string culture, Guid parent) =>
-        DictionaryCache._cache.Values.FirstOrDefault(x =>
+        DictionaryCache.Entries.Values.FirstOrDefault(x =>
             x.Key.Equals(key, StringComparison.OrdinalIgnoreCase)
             && x.Culture.Equals(culture, StringComparison.OrdinalIgnoreCase)
             && x.Parent == parent);
@@ -79,20 +79,20 @@ internal static class OldBehaviour
 
     public static IEnumerable<DictionaryItem> GetChildren(string key, string culture)
     {
-        var rootItem = DictionaryCache._cache.Values
+        var rootItem = DictionaryCache.Entries.Values
             .FirstOrDefault(x => x.Key.Equals(key, StringComparison.OrdinalIgnoreCase)
                                  && x.Culture.Equals(culture, StringComparison.OrdinalIgnoreCase));
 
         if (rootItem == null)
             return Enumerable.Empty<DictionaryItem>();
 
-        return DictionaryCache._cache.Values
+        return DictionaryCache.Entries.Values
             .Where(x => x.Parent == rootItem.Id && x.Culture.Equals(culture, StringComparison.OrdinalIgnoreCase));
     }
 
     public static IEnumerable<DictionaryItem> GetDescendants(string key, string culture)
     {
-        var rootItem = DictionaryCache._cache.Values
+        var rootItem = DictionaryCache.Entries.Values
             .FirstOrDefault(x => x.Key.Equals(key, StringComparison.OrdinalIgnoreCase)
                                  && x.Culture.Equals(culture, StringComparison.OrdinalIgnoreCase));
 
@@ -108,7 +108,7 @@ internal static class OldBehaviour
             var currentItem = itemsToProcess.Dequeue();
             descendants.Add(currentItem);
 
-            var children = DictionaryCache._cache.Values
+            var children = DictionaryCache.Entries.Values
                 .Where(x => x.Parent == currentItem.Id && x.Culture.Equals(culture, StringComparison.OrdinalIgnoreCase));
 
             foreach (var child in children)

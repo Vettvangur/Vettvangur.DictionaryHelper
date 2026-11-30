@@ -66,7 +66,42 @@ Dictionary items can be created automaticly under specific parent key or by usin
 ### Available on Nuget
 [Click here to go to nuget project page](https://www.nuget.org/packages/Vettvangur.DictionaryHelper/)
 
-### Example of usage with Umbraco helper:
+### Recommended: inject the dictionary service
+
+```cshtml
+@using DictionaryHelper
+@inject IDictionaryHelperService Dictionary
+
+@await Dictionary.DictionaryValue("Global.Cart", "Cart")
+@await Dictionary.GetValueByKeyAndCultureAsync("Global.Cart", "is-IS", "Karfa")
+```
+
+The interface can also be injected into controllers and application services. Its methods
+do not depend on the legacy static service resolver.
+
+Dotted reads walk the parent folders even with `create: false`. As with creation,
+the final key may reuse an existing globally unique Umbraco dictionary key under
+another parent. Missing ancestors return the fallback when creation is disabled.
+Parent folders do not need a translation in the requested culture.
+
+Empty translations return the supplied default without changing the cache or database.
+With `create: true`, missing keys and empty translations can be persisted. Concurrent
+creation is coordinated per key within the process; if another server wins an insert,
+the existing item is reloaded. Other creation failures are propagated.
+
+**API migration:** returned `DictionaryItem` objects now have init-only properties,
+and `DictionaryCache._cache` / `_languages` are no longer public. Use the service's
+read methods instead of modifying shared cache objects. Construct new items with object
+initializers when needed. These changes require recompilation of callers that used
+setters or accessed the cache fields directly.
+
+The old `Umbraco.DictionaryValue(...)` extension remains available but is deprecated.
+Only that compatibility extension retains the startup resolver, and it resolves the
+service inside a disposable DI scope. Prefer the injected interface for new code.
+
+### Legacy usage with Umbraco helper:
+
+
 
 #### Fetches the value of the dictionary item. Returns empty string if not found.
 
