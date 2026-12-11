@@ -7,6 +7,8 @@ public interface IDictionaryHelperService
 {
     IEnumerable<DictionaryItem> GetAll();
     bool KeyExist(string key);
+    /// <summary>Creates missing keys and fills empty translations for the supplied cultures, preserving existing values.</summary>
+    Task CreateDefaultValuesAsync(string key, IReadOnlyDictionary<string, string> defaultValues, string? parentKey = null);
     DictionaryItem? GetDictionaryItem(string key);
     IEnumerable<DictionaryItem> GetChildren(string key, string culture);
     IEnumerable<DictionaryItem> GetDescendants(string key, string culture);

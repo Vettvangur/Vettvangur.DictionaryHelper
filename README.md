@@ -95,9 +95,46 @@ read methods instead of modifying shared cache objects. Construct new items with
 initializers when needed. These changes require recompilation of callers that used
 setters or accessed the cache fields directly.
 
-The old `Umbraco.DictionaryValue(...)` extension remains available but is deprecated.
+The `Umbraco.DictionaryValue(...)` extension remains supported without obsolete warnings.
 Only that compatibility extension retains the startup resolver, and it resolves the
 service inside a disposable DI scope. Prefer the injected interface for new code.
+
+### Defaults for multiple cultures
+
+Pass culture/value pairs (C# 12 or later) to create defaults in one call:
+
+```cshtml
+@await Umbraco.DictionaryValue("Package.Package_Gallery",
+[
+    ("is-IS", "Halló"),
+    ("en-US", "Hello")
+], create: true)
+```
+
+A culture-to-value dictionary is also supported:
+
+```cshtml
+@await Umbraco.DictionaryValue("Package.Package_Gallery", new Dictionary<string, string>
+{
+    { "is-IS", "Halló" },
+    { "en-US", "Hello" }
+}, create: true)
+```
+
+The same overload is available on the injected `IDictionaryHelperService`:
+`await Dictionary.DictionaryValue(key, defaultValues, create: true)`.
+It returns the current culture's translation. With `create: true`, all supplied
+cultures are seeded, even when a configured fallback already has a value. Existing
+nonempty translations are preserved. Dotted keys and `parentKey` work as usual.
+Culture codes are case-insensitive and must exist in Umbraco; duplicate codes and
+unknown languages are rejected before saving. Saves run sequentially, so a database
+failure can leave earlier cultures saved; retrying preserves those values.
+
+With `create: false` (the default), no values are saved, and only the current culture's
+supplied default is used after the normal translation/fallback lookup. An omitted
+current culture uses the normal lookup without a supplied default.
+To seed values without returning a translation, call
+`await Dictionary.CreateDefaultValuesAsync(key, defaultValues)`.
 
 ### Configurable culture fallback
 
@@ -182,8 +219,15 @@ English fallback, it uses English plural rules and number/date formatting.
 In Razor, the injected service also has a current-culture shorthand:
 
 ```cshtml
-@await Dictionary.DictionaryFormat("CartCount", new Dictionary<string, object?> { ["count"] = 3 })
+@await Dictionary.DictionaryFormat("Welcome", [("name", "Anna")])
+@await Dictionary.DictionaryFormat("CartCount", [("count", 3)])
 ```
+
+The pair syntax requires C# 12 or later. You can mix text and numeric arguments,
+for example `[("name", "Anna"), ("count", 3)]`. Argument names are case-sensitive;
+duplicate names are rejected. The existing `IReadOnlyDictionary<string, object?>`
+argument option remains supported. Both forms accept `defaultValue`, `parentKey`,
+and `create` as before.
 
 Named numbers can use `{amount, number}`. Quote literal braces with apostrophes,
 for example `'{name}'` displays `{name}`; doubled apostrophes display one apostrophe.

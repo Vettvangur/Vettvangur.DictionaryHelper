@@ -60,6 +60,17 @@ var folderId = Guid.NewGuid();
 await cache.AddOrUpdateAsync("Global", folderId, "", null, "en-US");
 await cache.AddOrUpdateAsync("Empty", Guid.NewGuid(), "", folderId, "en-US");
 IDictionaryHelperService publicService = service;
+// Collection expressions and dictionary defaults must compile on every supported SDK,
+// without making the existing explicit-null overload ambiguous.
+var currentCulture = System.Globalization.CultureInfo.CurrentCulture.Name;
+if (!string.IsNullOrEmpty(currentCulture))
+{
+    Assert(await publicService.DictionaryValue("Missing", [(currentCulture, "Pairs")]) == "Pairs", "Pair defaults were not returned.");
+    Assert(await publicService.DictionaryValue("Missing", new Dictionary<string, string> { [currentCulture] = "Dictionary" }) == "Dictionary", "Dictionary defaults were not returned.");
+}
+Assert(await publicService.DictionaryValue("Missing", null) == "", "Explicit null default changed behavior.");
+Assert(await publicService.DictionaryFormat("Missing", [("name", "Anna"), ("count", 3)],
+    defaultValue: "{name}: {count}") == "Anna: 3", "Format pair arguments were not substituted.");
 Assert(await publicService.GetValueByKeyAndCultureAsync("Global.Empty", "en-US", "Fallback") == "Fallback", "Dotted lookup did not apply its fallback.");
 Assert(publicService.GetDictionaryItem("Empty")!.Value == "", "Read fallback modified the cache.");
 Assert(await publicService.GetValueByKeyAndCultureAsync("Global.greeting", "en-US", "Default") == "Hello", "Global final key was not reused.");
