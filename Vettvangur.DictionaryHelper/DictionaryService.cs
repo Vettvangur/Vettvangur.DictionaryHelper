@@ -38,6 +38,27 @@ public class DictionaryService : IDictionaryHelperService
         return DictionaryCache.Snapshot().Any(x => x.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>Seeds exact-culture defaults without using configured culture fallbacks.</summary>
+    public async Task CreateDefaultValuesAsync(string key, IReadOnlyDictionary<string, string> defaultValues, string? parentKey = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        if (key.Split('.').Any(string.IsNullOrWhiteSpace))
+            throw new ArgumentException("Dictionary paths cannot contain empty segments.", nameof(key));
+        var defaults = Extensions.NormalizeDefaults(defaultValues);
+        // Validate every language before writing any defaults.
+        if (defaults.Keys.Any(culture => !DictionaryCache.Languages.ContainsKey(culture)))
+        {
+            foreach (var language in await _languageService.GetAllAsync().ConfigureAwait(false))
+                DictionaryCache.Languages[language.IsoCode] = language;
+        }
+        foreach (var culture in defaults.Keys)
+            if (!DictionaryCache.Languages.ContainsKey(culture))
+                throw new InvalidOperationException($"Dictionary language '{culture}' was not found.");
+
+        foreach (var (culture, value) in defaults)
+            await GetExactAsync(key, culture, value, parentKey, create: true).ConfigureAwait(false);
+    }
+
     public DictionaryItem? GetDictionaryItem(string key)
         => DictionaryCache.Snapshot().FirstOrDefault(x => x.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
     public IEnumerable<DictionaryItem> GetChildren(string key, string culture)

@@ -30,6 +30,30 @@ public sealed class LocalizationTests : IDisposable
     }
 
     [Fact]
+    public async Task Format_pairs_support_text_numbers_and_existing_dictionary_arguments()
+    {
+        var previousCulture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
+            Seed("Welcome", "en-US", "Welcome back, {name}!");
+            Seed("Cart", "en-US", "{name}: {count, plural, one {one item} other {# items}}");
+            var service = Service();
+            Assert.Equal("Welcome back, Anna!", await service.DictionaryFormat("Welcome", [("name", "Anna")]));
+            Assert.Equal("Anna: 3 items", await service.DictionaryFormat("Cart", [("name", "Anna"), ("count", 3)]));
+            Assert.Equal("Welcome back, Anna!", await service.DictionaryFormat("Welcome",
+                new Dictionary<string, object?> { ["name"] = "Anna" }));
+            Assert.Equal("Hello Anna", await service.DictionaryFormat("Missing", [("name", "Anna")], defaultValue: "Hello {name}"));
+            Assert.Equal("Plain text", await service.DictionaryFormat("Missing", [], defaultValue: "Plain text"));
+            Assert.Equal("Anna/Other", await service.DictionaryFormat("Missing", [("name", "Anna"), ("Name", "Other")], defaultValue: "{name}/{Name}"));
+            await Assert.ThrowsAsync<ArgumentException>(() => service.DictionaryFormat("Welcome", [("name", "Anna"), ("name", "Other")]));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => service.DictionaryFormat("Welcome", null!));
+            Assert.Empty(_items.ReceivedCalls());
+        }
+        finally { CultureInfo.CurrentCulture = previousCulture; }
+    }
+
+    [Fact]
     public async Task Fallback_is_opt_in_and_never_overrides_a_requested_translation()
     {
         Seed("Hello", "en-US", "Hello");
