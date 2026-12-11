@@ -1,5 +1,13 @@
 # Changelog
 
+## [6.1.0](https://github.com/Vettvangur/Vettvangur.DictionaryHelper/compare/Vettvangur.DictionaryHelper-v6.0.0...Vettvangur.DictionaryHelper-v6.1.0) (2026-12-11)
+
+
+### Features
+
+* support multi-culture defaults and tuple formatting arguments ([af57694](https://github.com/Vettvangur/Vettvangur.DictionaryHelper/commit/af57694ec0bd4451db00bfb9dd83e304428a86f4))
+* support multi-culture defaults and tuple formatting arguments ([dea3555](https://github.com/Vettvangur/Vettvangur.DictionaryHelper/commit/dea355586eba0555381d08c0f3a41747e267b7a3))
+
 ## [6.0.0](https://github.com/Vettvangur/Vettvangur.DictionaryHelper/compare/Vettvangur.DictionaryHelper-v6.0.0-rc...Vettvangur.DictionaryHelper-v6.0.0) (2026-11-30)
 
 
