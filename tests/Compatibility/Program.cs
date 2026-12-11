@@ -69,6 +69,14 @@ if (!string.IsNullOrEmpty(currentCulture))
     Assert(await publicService.DictionaryValue("Missing", new Dictionary<string, string> { [currentCulture] = "Dictionary" }) == "Dictionary", "Dictionary defaults were not returned.");
 }
 Assert(await publicService.DictionaryValue("Missing", null) == "", "Explicit null default changed behavior.");
+Assert(await publicService.Value("Missing", null) == "", "Value alias has an ambiguous or changed null default.");
+Assert(await publicService.Value("Missing", "Default") == "Default", "Value alias did not return its default.");
+Assert(await publicService.Value("Missing", [("en-US", "Hello")]) ==
+    await publicService.DictionaryValue("Missing", [("en-US", "Hello")]), "Value pair alias changed lookup behavior.");
+Assert(await publicService.Value("Missing", new Dictionary<string, string> { ["en-US"] = "Hello" }) ==
+    await publicService.DictionaryValue("Missing", new Dictionary<string, string> { ["en-US"] = "Hello" }), "Value dictionary alias changed lookup behavior.");
+Assert(await publicService.Format("Missing", [("name", "Anna"), ("count", 3)], defaultValue: "{name}: {count}") == "Anna: 3", "Format pair alias failed.");
+Assert(await publicService.Format("Missing", new Dictionary<string, object?> { ["name"] = "Anna" }, defaultValue: "Hello {name}") == "Hello Anna", "Format dictionary alias failed.");
 Assert(await publicService.DictionaryFormat("Missing", [("name", "Anna"), ("count", 3)],
     defaultValue: "{name}: {count}") == "Anna: 3", "Format pair arguments were not substituted.");
 Assert(await publicService.GetValueByKeyAndCultureAsync("Global.Empty", "en-US", "Fallback") == "Fallback", "Dotted lookup did not apply its fallback.");

@@ -72,9 +72,22 @@ Dictionary items can be created automaticly under specific parent key or by usin
 @using DictionaryHelper
 @inject IDictionaryHelperService Dictionary
 
-@await Dictionary.DictionaryValue("Global.Cart", "Cart")
+@await Dictionary.Value("Global.Cart", "Cart")
 @await Dictionary.GetValueByKeyAndCultureAsync("Global.Cart", "is-IS", "Karfa")
 ```
+
+Put the `@using` and `@inject` directives in `_ViewImports.cshtml` to make the service
+available throughout your views. The short `Value` and `Format` aliases support the
+same arguments as `DictionaryValue` and `DictionaryFormat`; both naming styles remain supported.
+
+```cshtml
+@await Dictionary.Value("Cart.Title", [("is-IS", "Karfa"), ("en-US", "Cart")], create: true)
+@await Dictionary.Format("Welcome", [("name", Model.Name)])
+```
+
+`Value` also accepts a culture-to-value dictionary, and `Format` also accepts an
+argument dictionary. Both aliases retain the `parentKey` and `create` options;
+single-value `Value` and both `Format` overloads also accept `defaultValue`.
 
 The interface can also be injected into controllers and application services. Its methods
 do not depend on the legacy static service resolver.
