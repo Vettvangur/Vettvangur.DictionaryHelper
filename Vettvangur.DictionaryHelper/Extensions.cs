@@ -6,6 +6,32 @@ namespace DictionaryHelper;
 
 public static class Extensions
 {
+    /// <summary>Short alias for DictionaryValue using the current culture.</summary>
+    public static Task<string> Value(this IDictionaryHelperService service, string key,
+        string? defaultValue = null, string? parentKey = null, bool create = false)
+        => service.DictionaryValue(key, defaultValue, parentKey, create);
+
+    /// <summary>Short alias for DictionaryValue with culture/value pairs.</summary>
+    public static Task<string> Value(this IDictionaryHelperService service, string key,
+        ImmutableArray<(string Culture, string Value)> defaultValues, string? parentKey = null, bool create = false)
+        => service.DictionaryValue(key, defaultValues, parentKey, create);
+
+    /// <summary>Short alias for DictionaryValue with a culture-to-value dictionary.</summary>
+    public static Task<string> Value<TDefaults>(this IDictionaryHelperService service, string key,
+        TDefaults defaultValues, string? parentKey = null, bool create = false)
+        where TDefaults : IReadOnlyDictionary<string, string>
+        => service.DictionaryValue(key, defaultValues, parentKey, create);
+
+    /// <summary>Short alias for DictionaryFormat with name/value pairs.</summary>
+    public static Task<string> Format(this IDictionaryHelperService service, string key,
+        ImmutableArray<(string Name, object? Value)> arguments, string? defaultValue = null, string? parentKey = null, bool create = false)
+        => service.DictionaryFormat(key, arguments, defaultValue, parentKey, create);
+
+    /// <summary>Short alias for DictionaryFormat with named arguments.</summary>
+    public static Task<string> Format(this IDictionaryHelperService service, string key,
+        IReadOnlyDictionary<string, object?> arguments, string? defaultValue = null, string? parentKey = null, bool create = false)
+        => service.DictionaryFormat(key, arguments, defaultValue, parentKey, create);
+
     /// <summary>Returns the current-culture value and optionally creates defaults from culture/value pairs.</summary>
     public static Task<string> DictionaryValue(this UmbracoHelper helper, string key,
         ImmutableArray<(string Culture, string Value)> defaultValues, string? parentKey = null, bool create = false)
