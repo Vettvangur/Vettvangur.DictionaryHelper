@@ -1,5 +1,13 @@
 # Changelog
 
+## [6.2.0](https://github.com/Vettvangur/Vettvangur.DictionaryHelper/compare/Vettvangur.DictionaryHelper-v6.1.0...Vettvangur.DictionaryHelper-v6.2.0) (2026-12-11)
+
+
+### Features
+
+* add shorter Value and Format aliases ([b4f9378](https://github.com/Vettvangur/Vettvangur.DictionaryHelper/commit/b4f93789863797ecae69f6cab3b6773d84b96ef3))
+* add shorter Value and Format aliases ([6edfa7c](https://github.com/Vettvangur/Vettvangur.DictionaryHelper/commit/6edfa7c375830c990b886e3dc0bb1a2cb78668be))
+
 ## [6.1.0](https://github.com/Vettvangur/Vettvangur.DictionaryHelper/compare/Vettvangur.DictionaryHelper-v6.0.0...Vettvangur.DictionaryHelper-v6.1.0) (2026-12-11)
 
 
